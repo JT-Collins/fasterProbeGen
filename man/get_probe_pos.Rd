@@ -20,5 +20,5 @@ named list: list("<cds_str>" = \if{html}{\out{<character vector of probe headers
 Returns a single-element named list, where the name is
 "locus_tag_type_start_end_strand" and the value is a character vector of
 probe descriptor strings in the canonical header schema:
-<locus_tag>\emph{\if{html}{\out{<type>}}}\if{html}{\out{<start>}}:\if{html}{\out{<end>}}___<ab_start>:<ab_end>
+\code{<locus_tag>_<type>_<start>:<end>[<lstart>:<lend>]___<ab_start>:<ab_end>}
 }

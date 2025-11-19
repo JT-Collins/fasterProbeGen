@@ -24,7 +24,7 @@
 #' Returns a single-element named list, where the name is
 #' "locus_tag_type_start_end_strand" and the value is a character vector of
 #' probe descriptor strings in the canonical header schema:
-#'   <locus_tag>_<type>_<start>:<end>[<lstart>:<lend>]___<ab_start>:<ab_end>
+#'   \code{<locus_tag>_<type>_<start>:<end>[<lstart>:<lend>]___<ab_start>:<ab_end>}
 #'
 #' @param lindex  integer row index into `ltab`
 #' @param ltab    data.frame-like with columns: type,start,end,strand,Name,locus_tag
@@ -33,23 +33,23 @@
 get_probe_pos <- function(lindex, ltab, max_len) {
   # Subset one row robustly; coerce to plain data.frame (avoids S4 dispatch pitfalls)
   row_df <- as.data.frame(ltab[lindex, , drop = FALSE], stringsAsFactors = FALSE)
-  
+
   # Force each field to a scalar of the correct type
   ltype      <- .scalar_chr(row_df$type)
   start      <- .scalar_int(row_df$start)
   end        <- .scalar_int(row_df$end)
   lstrand    <- .scalar_chr(row_df$strand)
   llocus_tag <- .scalar_chr(row_df$locus_tag)
-  
+
   # Quick sanity: missing/invalid fields => empty output for this CDS
   if (!is.finite(start) || !is.finite(end) || is.na(ltype) || is.na(lstrand) || is.na(llocus_tag)) {
     cds_str <- paste(llocus_tag, ltype, start, end, lstrand, sep = "_")
     out <- list(); out[[cds_str]] <- character(0L); return(out)
   }
-  
+
   # Ensure start <= end (some GFFs can have reversed coordinates)
   if (end < start) { tmp <- start; start <- end; end <- tmp }
-  
+
   # Parameters
   probe_len    <- 120L
   feature_size <- as.integer(end - start + 1L)
@@ -57,13 +57,13 @@ get_probe_pos <- function(lindex, ltab, max_len) {
     cds_str <- paste(llocus_tag, ltype, start, end, lstrand, sep = "_")
     out <- list(); out[[cds_str]] <- character(0L); return(out)
   }
-  
+
   # Vectorized local starts and absolute coordinates
   lstart_vec <- seq.int(1L, feature_size, by = probe_len)
   lend_vec   <- lstart_vec + probe_len - 1L
   ab_start   <- start + lstart_vec - 1L
   ab_end     <- start + lend_vec   - 1L
-  
+
   # Safety: keep only probes whose absolute end is within the reference
   keep <- ab_end <= as.integer(max_len)
   if (!any(keep)) {
@@ -72,7 +72,7 @@ get_probe_pos <- function(lindex, ltab, max_len) {
   }
   lstart_vec <- lstart_vec[keep]; lend_vec <- lend_vec[keep]
   ab_start   <- ab_start[keep];   ab_end   <- ab_end[keep]
-  
+
   # Header assembly (type-safe; avoids sprintf %d/%s pitfalls)
   # <locus>_<type>_start:end[lstart:lend]___ab_start:ab_end
   probe_str_set <- paste0(
@@ -82,10 +82,10 @@ get_probe_pos <- function(lindex, ltab, max_len) {
     "[", lstart_vec, ":", lend_vec, "]",
     "___", ab_start, ":", ab_end
   )
-  
+
   # Name for the list element (unchanged from your previous utilities)
   cds_str <- paste(llocus_tag, ltype, start, end, lstrand, sep = "_")
-  
+
   out <- list()
   out[[cds_str]] <- probe_str_set
   return(out)
@@ -108,10 +108,10 @@ get_probe_sequences <- function(cds_name, probe_str_set, lfasta_obj1,
   # Parse strand from "locus_tag_type_start_end_strand"
   parts   <- strsplit(cds_name, "_", fixed = TRUE)[[1L]]
   lstrand <- as.character(parts[5L])
-  
+
   # Short-circuit if no probes
   if (length(probe_str_set) == 0L) return(character(0L))
-  
+
   # Decide which probes also emit antisense (original policy preserved)
   n_probes <- length(probe_str_set)
   if (lstrand == "+") {
@@ -121,35 +121,35 @@ get_probe_sequences <- function(cds_name, probe_str_set, lfasta_obj1,
   } else {
     as_idx <- integer(0L)                         # unknown strand: no antisense
   }
-  
+
   # Parse positions from "___<start>:<end>" for all probes (vectorized)
   split1    <- strsplit(probe_str_set, "___", fixed = TRUE)
   prob_head <- vapply(split1, `[`, "", 1L)
   pos_part  <- vapply(split1, `[`, "", 2L)
-  
+
   pos_splt  <- strsplit(pos_part, ":", fixed = TRUE)
   starts    <- as.integer(vapply(pos_splt, `[`, "", 1L))
   ends      <- as.integer(vapply(pos_splt, `[`, "", 2L))
-  
+
   # Safety: ensure indices are finite and valid
   if (any(!is.finite(starts)) || any(!is.finite(ends))) {
     return(character(0L))
   }
-  
+
   # Batch slice with Views; then coerce to DNAStringSet
   views     <- Biostrings::Views(lfasta_obj1, start = starts, end = ends)
   dss       <- Biostrings::DNAStringSet(views)
-  
+
   # Sense orientation (depends on CDS strand)
   sense_set <- if (identical(lstrand, "+")) dss else Biostrings::reverseComplement(dss)
-  
+
   # FASTA headers and sequences (sense)
   sense_ids <- paste0(">", prob_head)
   sense_val <- as.character(sense_set)
   if (isTRUE(add_adapt)) sense_val <- paste0(pre_str, sense_val, suf_str)
-  
+
   out_lines <- as.vector(rbind(sense_ids, sense_val))
-  
+
   # Optional antisense for selected indices
   if (length(as_idx)) {
     anti_set <- Biostrings::reverseComplement(sense_set[as_idx])
@@ -158,6 +158,6 @@ get_probe_sequences <- function(cds_name, probe_str_set, lfasta_obj1,
     if (isTRUE(add_adapt)) anti_val <- paste0(pre_str, anti_val, suf_str)
     out_lines <- c(out_lines, as.vector(rbind(anti_ids, anti_val)))
   }
-  
+
   out_lines
 }
